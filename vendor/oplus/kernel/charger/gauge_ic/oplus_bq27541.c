@@ -1870,6 +1870,8 @@ static int bq27541_get_battery_mvolts(void)
 {
 	int ret = 0;
 	int volt = 0;
+	int volt_min;
+	int volt_max;
 	int retry = RETRY_CNT;
 
 	if (!gauge_ic) {
@@ -1878,6 +1880,8 @@ static int bq27541_get_battery_mvolts(void)
 	if (atomic_read(&gauge_ic->suspended) == 1 || atomic_read(&gauge_ic->gauge_i2c_status)) {
 		return gauge_ic->batt_vol_pre;
 	}
+	volt_min = gauge_ic->batt_bq28z610 ? VOLT_MIN * 2 : VOLT_MIN;
+	volt_max = gauge_ic->batt_bq28z610 ? VOLT_MAX * 2 : VOLT_MAX;
 	if (oplus_vooc_get_allow_reading() == true) {
 		do {
 			ret = gauge_read_i2c(gauge_ic, gauge_ic->cmd_addr.reg_volt, &volt);
@@ -1887,7 +1891,7 @@ static int bq27541_get_battery_mvolts(void)
 				gauge_ic->batt_cell_min_vol = gauge_ic->min_vol_pre;
 				return gauge_ic->batt_vol_pre;
 			}
-			if (normal_range_judge(VOLT_MAX, VOLT_MIN, volt))
+			if (normal_range_judge(volt_max, volt_min, volt))
 				break;
 			else
 				usleep_range(10000, 10000);
@@ -1916,6 +1920,8 @@ static int bq27541_get_sub_battery_mvolts(void)
 {
 	int ret = 0;
 	int volt = 0;
+	int volt_min;
+	int volt_max;
 	int retry = RETRY_CNT;
 
 	if (!sub_gauge_ic) {
@@ -1924,6 +1930,8 @@ static int bq27541_get_sub_battery_mvolts(void)
 	if (atomic_read(&sub_gauge_ic->suspended) == 1 || atomic_read(&sub_gauge_ic->gauge_i2c_status)) {
 		return sub_gauge_ic->batt_vol_pre;
 	}
+	volt_min = sub_gauge_ic->batt_bq28z610 ? VOLT_MIN * 2 : VOLT_MIN;
+	volt_max = sub_gauge_ic->batt_bq28z610 ? VOLT_MAX * 2 : VOLT_MAX;
 	if (oplus_vooc_get_allow_reading() == true) {
 		do {
 			ret = gauge_read_i2c(sub_gauge_ic, sub_gauge_ic->cmd_addr.reg_volt, &volt);
@@ -1933,7 +1941,7 @@ static int bq27541_get_sub_battery_mvolts(void)
 				sub_gauge_ic->batt_cell_min_vol = sub_gauge_ic->min_vol_pre;
 				return sub_gauge_ic->batt_vol_pre;
 			}
-			if (normal_range_judge(VOLT_MAX, VOLT_MIN, volt))
+			if (normal_range_judge(volt_max, volt_min, volt))
 				break;
 			else
 				usleep_range(10000, 10000);
