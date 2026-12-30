@@ -1195,7 +1195,14 @@ int oplus_battery_get_property(struct power_supply *psy, enum power_supply_prope
 
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
-		val->intval = chip->batt_volt * 1000;
+		if (chip->vbatt_num == 2) {
+			if (chip->batt_volt_max > 0 && chip->batt_volt_min > 0)
+				val->intval = (chip->batt_volt_max + chip->batt_volt_min) * 1000;
+			else
+				val->intval = chip->batt_volt * chip->vbatt_num * 1000;
+		} else {
+			val->intval = chip->batt_volt * 1000;
+		}
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_MIN:
 		val->intval = chip->batt_volt_min * 1000;
