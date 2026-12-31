@@ -40,6 +40,7 @@ const int SAME_FREQ_THRESHOLD = 10;
 
 /* for irq monitoring */
 #include <mt-plat/mtk_irq_mon.h>
+#include "platform/mtk_platform_common/mtk_compat_510.h"
 #define MALI_IRQ_PERIOD_BURST 71428 /* 14000 irqs per sec*/
 
 #if IS_ENABLED(CONFIG_MALI_REAL_HW)

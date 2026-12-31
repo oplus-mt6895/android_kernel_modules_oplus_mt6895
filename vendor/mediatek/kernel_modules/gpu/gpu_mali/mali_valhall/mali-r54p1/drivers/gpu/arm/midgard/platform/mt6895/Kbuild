@@ -1,0 +1,2 @@
+mali_kbase-y += \
+	platform/$(MALI_PLATFORM_DIR)/mali_kbase_config_mt6895.o

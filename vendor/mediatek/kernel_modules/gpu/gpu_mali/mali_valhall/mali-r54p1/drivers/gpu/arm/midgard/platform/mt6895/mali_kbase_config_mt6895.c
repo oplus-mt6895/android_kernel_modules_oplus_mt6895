@@ -114,7 +114,7 @@ dev_dbg(kbdev->dev, "%s\n", __func__);
 	if (!gpufreq_power_ctrl_enable()) {
 		mtk_common_pm_mfg_active();
 #if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
-		ged_dvfs_gpu_clock_switch_notify(GED_POWER_ON);
+		ged_dvfs_gpu_clock_switch_notify(true);
 #endif
 		return 0;
 	}
@@ -132,7 +132,7 @@ dev_dbg(kbdev->dev, "%s\n", __func__);
     }
 
 	/* on,off/ SWCG(BG3D)/ MTCMOS/ BUCK */
-	if (gpufreq_power_control(GPU_PWR_ON) < 0) {
+	if (gpufreq_power_control(POWER_ON) < 0) {
 		KBASE_PLATFORM_LOGE("Power On Failed");
 		return 1;
 	}
@@ -150,7 +150,7 @@ dev_dbg(kbdev->dev, "%s\n", __func__);
 	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_4);
 
 #if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
-	ged_dvfs_gpu_clock_switch_notify(GED_POWER_ON);
+	ged_dvfs_gpu_clock_switch_notify(true);
 #endif
 
 	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_5);
@@ -172,7 +172,7 @@ dev_dbg(kbdev->dev, "%s\n", __func__);
 	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_6);
 
 #if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
-	ged_dvfs_gpu_clock_switch_notify(GED_POWER_OFF);
+	ged_dvfs_gpu_clock_switch_notify(false);
 #endif
 
 	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_7);
@@ -189,7 +189,7 @@ dev_dbg(kbdev->dev, "%s\n", __func__);
 
 
 	/* on,off/ SWCG(BG3D)/ MTCMOS/ BUCK */
-	if (gpufreq_power_control(GPU_PWR_OFF) < 0) {
+	if (gpufreq_power_control(POWER_OFF) < 0) {
 		KBASE_PLATFORM_LOGE("Power Off Failed");
 		return;
 	}
@@ -288,7 +288,7 @@ static void pm_callback_runtime_gpu_active(struct kbase_device *kbdev)
     }
     kbdev->pm.runtime_active = true;
 #if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
-    ged_dvfs_gpu_clock_switch_notify(GED_POWER_ON);
+    ged_dvfs_gpu_clock_switch_notify(true);
 #endif
 
 #if IS_ENABLED(CONFIG_MALI_MTK_AUTOSUSPEND_DELAY)
@@ -341,7 +341,7 @@ if (ged_gpu_apo_support() == APO_2_0_NORMAL_SUPPORT) {
 #endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 
 #if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
-    ged_dvfs_gpu_clock_switch_notify(GED_SLEEP);
+    ged_dvfs_gpu_clock_switch_notify(false);
 #endif
 
     spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
