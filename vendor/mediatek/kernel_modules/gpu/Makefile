@@ -6,24 +6,24 @@ MALI_R54_KCFLAGS := -DCONFIG_MALI_MTK_PROC_FS=1 -DCONFIG_MALI_MTK_MEMTRACK=1 \
 	-Wno-error=int-conversion \
 	-Wno-error=declaration-after-statement
 
-MALI_COMMON_OPTS := DEVICE_MODULES_PATH=$(KERNEL_SRC) MTK_PLATFORM=$(1) MTK_PLATFORM_VERSION=$(1)
+MALI_COMMON_OPTS = DEVICE_MODULES_PATH=$(KERNEL_SRC) MTK_PLATFORM=$(1) MTK_PLATFORM_VERSION=$(1)
 
 define build_kernel_modules_mali
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/gpu/arm/midgard modules $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) LOCAL_MTK_GPU_VERSION=$(4) BUILD_RULE=$(RULE) CONFIG_MALI_MTK_PROC_FS=y CONFIG_MALI_MTK_MEMTRACK=y KCFLAGS="$(MALI_R54_KCFLAGS)"
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/memory_group_manager modules $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_MEMORY_GROUP_MANAGER=$(MEMORY_GROUP_MANAGER) KCFLAGS="-Wno-error=implicit-function-declaration -Wno-error=macro-redefined -Wno-error=incompatible-pointer-types"
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/protected_memory_allocator modules $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_PROTECTED_MEMORY_ALLOCATOR=$(PROTECTED_MEMORY_ALLOCATOR) KCFLAGS="-Wno-error=implicit-function-declaration -Wno-error=macro-redefined -Wno-error=incompatible-pointer-types"
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/gpu/arm/midgard modules $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) LOCAL_MTK_GPU_VERSION=$(4) BUILD_RULE=$(RULE) CONFIG_MALI_MTK_PROC_FS=y CONFIG_MALI_MTK_MEMTRACK=y KCFLAGS="$(MALI_R54_KCFLAGS)"
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/memory_group_manager modules $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_MEMORY_GROUP_MANAGER=$(MEMORY_GROUP_MANAGER) KCFLAGS="-Wno-error=implicit-function-declaration -Wno-error=macro-redefined -Wno-error=incompatible-pointer-types"
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/protected_memory_allocator modules $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_PROTECTED_MEMORY_ALLOCATOR=$(PROTECTED_MEMORY_ALLOCATOR) KCFLAGS="-Wno-error=implicit-function-declaration -Wno-error=macro-redefined -Wno-error=incompatible-pointer-types"
 endef
 
 define install_kernel_modules_mali
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/gpu/arm/midgard modules_install $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) LOCAL_MTK_GPU_VERSION=$(4) BUILD_RULE=$(RULE) CONFIG_MALI_MTK_PROC_FS=y CONFIG_MALI_MTK_MEMTRACK=y KCFLAGS="$(MALI_R54_KCFLAGS)"
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/memory_group_manager modules_install $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_MEMORY_GROUP_MANAGER=$(MEMORY_GROUP_MANAGER)
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/protected_memory_allocator modules_install $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_PROTECTED_MEMORY_ALLOCATOR=$(PROTECTED_MEMORY_ALLOCATOR)
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/gpu/arm/midgard modules_install $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) LOCAL_MTK_GPU_VERSION=$(4) BUILD_RULE=$(RULE) CONFIG_MALI_MTK_PROC_FS=y CONFIG_MALI_MTK_MEMTRACK=y KCFLAGS="$(MALI_R54_KCFLAGS)"
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/memory_group_manager modules_install $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_MEMORY_GROUP_MANAGER=$(MEMORY_GROUP_MANAGER)
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/protected_memory_allocator modules_install $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_PROTECTED_MEMORY_ALLOCATOR=$(PROTECTED_MEMORY_ALLOCATOR)
 endef
 
 define clean_kernel_modules_mali
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/gpu/arm/midgard clean $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) LOCAL_MTK_GPU_VERSION=$(4) BUILD_RULE=$(RULE)
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/memory_group_manager clean $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_MEMORY_GROUP_MANAGER=$(MEMORY_GROUP_MANAGER)
-$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/protected_memory_allocator clean $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_PROTECTED_MEMORY_ALLOCATOR=$(PROTECTED_MEMORY_ALLOCATOR)
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/gpu/arm/midgard clean $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) LOCAL_MTK_GPU_VERSION=$(4) BUILD_RULE=$(RULE)
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/memory_group_manager clean $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_MEMORY_GROUP_MANAGER=$(MEMORY_GROUP_MANAGER)
+	+$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(1)/$(2)/$(3)/drivers/base/arm/protected_memory_allocator clean $(KBUILD_OPTIONS) $(call MALI_COMMON_OPTS,$(1)) CONFIG_MALI_PROTECTED_MEMORY_ALLOCATOR=$(PROTECTED_MEMORY_ALLOCATOR)
 endef
 
 BUILD_RULE := OOT
