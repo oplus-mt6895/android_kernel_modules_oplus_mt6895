@@ -816,6 +816,7 @@ int kbase_platform_dvfs_event(struct kbase_device *kbdev, u32 utilisation)
 
 /* ---- thermal cooling device ("thermal-devfreq-0") ---------------- */
 static struct thermal_cooling_device *mtk_gpu_cdev;
+static unsigned long mtk_gpu_cdev_state;
 
 static int mtk_gpu_cdev_get_max_state(struct thermal_cooling_device *cdev,
 				      unsigned long *state)
@@ -827,25 +828,30 @@ static int mtk_gpu_cdev_get_max_state(struct thermal_cooling_device *cdev,
 static int mtk_gpu_cdev_get_cur_state(struct thermal_cooling_device *cdev,
 				      unsigned long *state)
 {
-	int idx = gpufreq_get_cur_limit_idx(TARGET_GPU, GPUPPM_CEILING);
-
-	*state = (idx >= 0) ? (unsigned long)idx : 0UL;
+	*state = mtk_gpu_cdev_state;
 	return 0;
 }
 
 static int mtk_gpu_cdev_set_cur_state(struct thermal_cooling_device *cdev,
 				      unsigned long state)
 {
-	int ceiling = (int)state;
+	int ceiling;
 
 	if (mtk_opp_last < 0)
 		return 0;
-	if (ceiling > mtk_opp_last)
-		ceiling = mtk_opp_last;
+	if ((int)state > mtk_opp_last)
+		state = (unsigned long)mtk_opp_last;
 
-	/* ceiling 0 == highest frequency allowed */
-	gpufreq_set_limit(TARGET_DEFAULT, LIMIT_THERMAL_AP, ceiling,
-			  mtk_opp_last);
+	/* state 0 == no limit; >0 maps coarse GPU OPP to STACK table */
+	if (state == 0) {
+		gpufreq_set_limit(TARGET_DEFAULT, LIMIT_THERMAL_AP,
+				  GPUPPM_RESET_IDX, GPUPPM_RESET_IDX);
+	} else {
+		ceiling = mtk_stack_idx_for_gpu((int)state);
+		gpufreq_set_limit(TARGET_DEFAULT, LIMIT_THERMAL_AP,
+				  ceiling, GPUPPM_KEEP_IDX);
+	}
+	mtk_gpu_cdev_state = state;
 	return 0;
 }
 
