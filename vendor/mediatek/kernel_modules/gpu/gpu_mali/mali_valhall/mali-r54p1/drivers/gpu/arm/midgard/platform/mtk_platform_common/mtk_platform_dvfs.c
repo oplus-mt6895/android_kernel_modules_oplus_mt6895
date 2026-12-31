@@ -835,21 +835,25 @@ static int mtk_gpu_cdev_get_cur_state(struct thermal_cooling_device *cdev,
 static int mtk_gpu_cdev_set_cur_state(struct thermal_cooling_device *cdev,
 				      unsigned long state)
 {
-	int ceiling;
+	int stack_idx;
 
 	if (mtk_opp_last < 0)
 		return 0;
 	if ((int)state > mtk_opp_last)
 		state = (unsigned long)mtk_opp_last;
 
-	/* state 0 == no limit; >0 maps coarse GPU OPP to STACK table */
-	if (state == 0) {
+	/* state 0 == no limit; >0 passes STACK freq (kHz) for LIMIT_THERMAL_AP */
+	if (state == 0 || mtk_stack_last < 0) {
 		gpufreq_set_limit(TARGET_DEFAULT, LIMIT_THERMAL_AP,
-				  GPUPPM_RESET_IDX, GPUPPM_RESET_IDX);
+				  0, GPUPPM_KEEP_IDX);
 	} else {
-		ceiling = mtk_stack_idx_for_gpu((int)state);
+		stack_idx = mtk_stack_idx_for_gpu((int)state);
+		if (stack_idx < 0)
+			stack_idx = 0;
+		else if (stack_idx > mtk_stack_last)
+			stack_idx = mtk_stack_last;
 		gpufreq_set_limit(TARGET_DEFAULT, LIMIT_THERMAL_AP,
-				  ceiling, GPUPPM_KEEP_IDX);
+				  mtk_stack_freq[stack_idx], GPUPPM_KEEP_IDX);
 	}
 	mtk_gpu_cdev_state = state;
 	return 0;
