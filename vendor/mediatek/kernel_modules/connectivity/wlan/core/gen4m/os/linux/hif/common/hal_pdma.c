@@ -577,7 +577,7 @@ u_int8_t halSetDriverOwn(IN struct ADAPTER *prAdapter)
 	}
 
 	KAL_REC_TIME_END();
-	DBGLOG(INIT, INFO,
+	DBGLOG(INIT, TRACE,
 		"DRIVER OWN Done[%lu us]\n", KAL_GET_TIME_INTERVAL());
 
 	return fgStatus;
@@ -631,7 +631,7 @@ void halSetFWOwn(IN struct ADAPTER *prAdapter, IN u_int8_t fgEnableGlobalInt)
 		prAdapter->fgIsFwOwn = TRUE;
 		prHifInfo->fgIsBackupIntSta = false;
 
-		DBGLOG(INIT, INFO, "FW OWN:%u, IntSta:0x%08x\n",
+		DBGLOG(INIT, TRACE, "FW OWN:%u, IntSta:0x%08x\n",
 		       fgResult, prHifInfo->u4WakeupIntSta);
 	}
 }
