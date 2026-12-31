@@ -24,6 +24,7 @@
 #include <ged_dvfs.h>
 #include <mtk_ddk_define.h>  /* MTK_INLINE */
 #if IS_ENABLED(CONFIG_MTK_GPU_SWPM_SUPPORT)
+#include "platform/mtk_platform_common/mtk_gpu_power_model_sspm_ipi.h"
 #include "platform/mtk_platform_common/mtk_ltr_pmu.h"
 #endif
 #if IS_ENABLED(CONFIG_MALI_MTK_AUTOSUSPEND_DELAY) || IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
@@ -205,6 +206,7 @@ static int pm_callback_power_on(struct kbase_device *kbdev)
 	ret = pm_callback_power_on_nolock(kbdev);
 	mtk_notify_gpu_power_change(1);
 #if IS_ENABLED(CONFIG_MTK_GPU_SWPM_SUPPORT)
+	gpu_send_enable_ipi(GPU_PM_POWER_STATUE, 1);
 	MTK_LTR_gpu_pmu_resume();
 #endif
 dev_dbg(kbdev->dev, "%s %pK\n", __func__, (void *)kbdev->dev->pm_domain);
@@ -221,6 +223,7 @@ dev_dbg(kbdev->dev, "%s\n", __func__);
 	mutex_lock(&g_mfg_lock);
 	mtk_notify_gpu_power_change(0);
 #if IS_ENABLED(CONFIG_MTK_GPU_SWPM_SUPPORT)
+	gpu_send_enable_ipi(GPU_PM_POWER_STATUE, 0);
 	MTK_LTR_gpu_pmu_suspend();
 #endif
 	pm_callback_power_off_nolock(kbdev);
