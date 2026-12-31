@@ -190,7 +190,30 @@ void mtk_common_cal_gpu_utilization(unsigned int *pui32Loading,
 	 * cycle. Never mix them with a wall-clock denominator: the hrtimer
 	 * runs continuously, and a mismatched unit skews the result 256x.
 	 */
-	delta_time = max(diff->time_busy[0] + diff->time_idle[0], 1u);
+	delta_time = diff->time_busy[0] + diff->time_idle[0];
+
+	/* Guard against stale PM metrics reads when pairing r54 kbase with
+	 * stock ged.ko; identical consecutive samples mean the GPU is idle.
+	 */
+	{
+		static u64 last_busy, last_idle;
+		static bool have_last;
+
+		if (have_last && diff->time_busy[0] == last_busy &&
+		    diff->time_idle[0] == last_idle) {
+			if (pui32Loading)
+				*pui32Loading = 0;
+			if (pui32Idle)
+				*pui32Idle = 100;
+			return;
+		}
+		last_busy = diff->time_busy[0];
+		last_idle = diff->time_idle[0];
+		have_last = true;
+	}
+
+	if (delta_time == 0)
+		delta_time = 1;
 	for (index = 0; index < NUM_PERF_COUNTERS; index++) {
 		// delta time should be the same for all PMU, so simply reuse it
 		utilisation[index] = (100 * diff->time_busy[index]) / delta_time;
@@ -434,7 +457,7 @@ static bool mtk_runtime_tuned;
 static unsigned int mtk_policy_enable_param = 1;
 module_param_named(mtk_policy_enable, mtk_policy_enable_param, uint, 0644);
 MODULE_PARM_DESC(mtk_policy_enable,
-	"let the in-driver DVFS policy commit OPPs (default 0: GED owns DVFS)");
+	"let the in-driver DVFS policy commit OPPs (default 1)");
 
 static void mtk_opp_table_init(void)
 {
@@ -563,25 +586,26 @@ static void mtk_common_notify_gpu_freq_change(void)
  */
 static int mtk_stack_idx_for_gpu(int gpu_idx)
 {
-	int gpu_freq, i, best = 0;
-	int best_diff = -1;
+	int gpu_freq, i;
 
 	if (mtk_stack_last < 0 || gpu_idx < 0 || gpu_idx > mtk_opp_last)
 		return gpu_idx;
 
+	/* Idle GPU can park STACK at its lowest OPP. */
+	if (gpu_idx == mtk_opp_last)
+		return mtk_stack_last;
+
 	gpu_freq = mtk_opp_freq[gpu_idx];
 
+	/* Match __gpufreq_get_hw_constraint_fstack(): pick the highest STACK
+	 * OPP that still satisfies Fgpu >= 1.1 * Fstack so intermediate GPU
+	 * OPPs are not snapped up to the top OPP.
+	 */
 	for (i = 0; i <= mtk_stack_last; i++) {
-		int diff = mtk_stack_freq[i] - gpu_freq;
-
-		if (diff < 0)
-			diff = -diff;
-		if (best_diff < 0 || diff < best_diff) {
-			best_diff = diff;
-			best = i;
-		}
+		if ((u64)mtk_stack_freq[i] * 11 <= (u64)gpu_freq * 10)
+			return i;
 	}
-	return best;
+	return mtk_stack_last;
 }
 
 static void mtk_dvfs_apply(unsigned int loading)
@@ -599,12 +623,28 @@ static void mtk_dvfs_apply(unsigned int loading)
 	 * otherwise the policy believes it is one step higher than it really is
 	 * and never ramps up.
 	 */
-	cur_idx = mtk_opp_last;
+	cur_idx = -1;
 	for (i = 0; i <= mtk_opp_last; i++)
 		if (mtk_opp_index[i] == raw_idx) {
 			cur_idx = i;
 			break;
 		}
+	if (cur_idx < 0) {
+		int cur_freq = gpufreq_get_freq_by_idx(TARGET_GPU, raw_idx);
+		int best = mtk_opp_last, best_diff = -1;
+
+		for (i = 0; i <= mtk_opp_last && cur_freq > 0; i++) {
+			int diff = mtk_opp_freq[i] - cur_freq;
+
+			if (diff < 0)
+				diff = -diff;
+			if (best_diff < 0 || diff < best_diff) {
+				best_diff = diff;
+				best = i;
+			}
+		}
+		cur_idx = best;
+	}
 
 	/* Refresh the rate used to convert GPU_ACTIVE cycles into time. It is
 	 * only updated on a successful commit notification, so a missed one
@@ -615,7 +655,7 @@ static void mtk_dvfs_apply(unsigned int loading)
 	if (!IS_ERR_OR_NULL(kbdev))
 		mtk_common_notify_gpu_freq_change();
 
-	pr_info_ratelimited("GDBG: util=%u cur=%d up=%d hold=%d down=%d\n",
+	pr_debug("GDBG: util=%u cur=%d up=%d hold=%d down=%d\n",
 		loading, cur_idx, mtk_up_ticks, mtk_hold_ticks, mtk_down_ticks);
 
 	/* If GED committed a frequency recently it is driving DVFS itself;
@@ -696,7 +736,7 @@ static void mtk_dvfs_apply(unsigned int loading)
 		int ret = gpufreq_commit(TARGET_DEFAULT, stack_idx);
 
 		mtk_down_ticks = 0;
-		pr_info_ratelimited(
+		pr_debug(
 			"GDBG commit: %d->%d stack_idx=%d gpu_idx=%d ret=%d\n",
 			cur_idx, target, stack_idx, gpu_idx, ret);
 	}
