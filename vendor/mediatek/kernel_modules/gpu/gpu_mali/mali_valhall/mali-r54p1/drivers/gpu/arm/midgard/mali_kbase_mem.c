@@ -98,6 +98,38 @@ static bool kbase_disable_partial_page_allocation;
 module_param(kbase_disable_partial_page_allocation, bool, 0444);
 MODULE_PARM_DESC(kbase_disable_partial_page_allocation, "Disable partial page allocation.");
 
+static bool trace_mmu_thrash;
+module_param(trace_mmu_thrash, bool, 0644);
+MODULE_PARM_DESC(trace_mmu_thrash, "Log callers mapping/unmapping 512p/17p or 0x5ffed..0x6004.. VAs.");
+
+static bool disable_jit_trim;
+module_param(disable_jit_trim, bool, 0644);
+MODULE_PARM_DESC(disable_jit_trim, "Skip shrinking JIT regions inside kbase_jit_free().");
+
+void kbase_trace_mmu_thrash(struct kbase_context *kctx, const char *tag,
+			    struct kbase_va_region *reg, u64 va, u64 nr_pages)
+{
+	static DEFINE_RATELIMIT_STATE(mmu_thrash_rs, 2 * HZ, 40);
+
+	if (likely(!trace_mmu_thrash))
+		return;
+
+	if (nr_pages != 512 && nr_pages != 17 &&
+	    !(va >= 0x5ffed00000ULL && va < 0x6004000000ULL))
+		return;
+
+	if (!__ratelimit(&mmu_thrash_rs))
+		return;
+
+	pr_info("[mmu_thrash] tag=%s ctx=%d_%u as=%d va=0x%llx nr=%llu flags=0x%lx type=%d nents=%zu init=%zu\n",
+		tag, kctx ? kctx->tgid : 0, kctx ? kctx->id : 0,
+		kctx ? kctx->as_nr : -1, (unsigned long long)va,
+		(unsigned long long)nr_pages, reg ? reg->flags : 0UL,
+		(reg && reg->gpu_alloc) ? (int)reg->gpu_alloc->type : -1,
+		(reg && reg->gpu_alloc) ? reg->gpu_alloc->nents : 0,
+		reg ? reg->initial_commit : 0);
+}
+
 /*
  * kbase_large_page_state - flag indicating kbase handling of large pages
  * @LARGE_PAGE_AUTO: large pages get selected if the GPU hardware supports them
@@ -461,6 +493,9 @@ int kbase_gpu_mmap(struct kbase_context *kctx, struct kbase_va_region *reg, u64 
 				kbase_get_gpu_phy_pages(reg), kbase_reg_current_backed_size(reg),
 				reg->flags, kctx->as_nr, group_id, mmu_sync_info, reg);
 		} else {
+			kbase_trace_mmu_thrash(kctx, "gpu_mmap", reg,
+					       reg->start_pfn << PAGE_SHIFT,
+					       kbase_reg_current_backed_size(reg));
 			err = kbase_mmu_insert_pages(kctx->kbdev, &kctx->mmu, reg->start_pfn,
 						     kbase_get_gpu_phy_pages(reg),
 						     kbase_reg_current_backed_size(reg), reg->flags,
@@ -621,6 +656,8 @@ int kbase_gpu_munmap(struct kbase_context *kctx, struct kbase_va_region *reg)
 	default: {
 		size_t nr_reg_pages = kbase_reg_current_backed_size(reg);
 
+		kbase_trace_mmu_thrash(kctx, "gpu_munmap", reg,
+				       reg->start_pfn << PAGE_SHIFT, nr_reg_pages);
 		err = kbase_mmu_teardown_pages(kctx->kbdev, &kctx->mmu, reg->start_pfn,
 					       alloc->pages, nr_reg_pages, nr_reg_pages,
 					       kctx->as_nr);
@@ -2836,6 +2873,8 @@ static int kbase_mem_jit_trim_pages_from_region(struct kbase_context *kctx,
 	if (shrink) {
 		new_pages -= to_free;
 
+		kbase_trace_mmu_thrash(kctx, "jit_trim", reg,
+				       reg->start_pfn << PAGE_SHIFT, old_pages - new_pages);
 		err = kbase_mem_shrink(kctx, reg, new_pages);
 	}
 out:
@@ -2994,6 +3033,9 @@ static int kbase_jit_grow(struct kbase_context *kctx, const struct base_jit_allo
 	kbase_mem_pool_unlock(pool);
 	spin_unlock(&kctx->mem_partials_lock);
 
+	kbase_trace_mmu_thrash(kctx, "jit_grow", reg,
+			       (reg->start_pfn + old_size) << PAGE_SHIFT,
+			       info->commit_pages - old_size);
 	ret = kbase_mem_grow_gpu_mapping(kctx, reg, info->commit_pages, old_size, mmu_sync_info);
 	/*
 	 * The grow failed so put the allocation back in the
@@ -3446,7 +3488,7 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 
 	/* Get current size of JIT region */
 	old_pages = kbase_reg_current_backed_size(reg);
-	if (reg->initial_commit < old_pages) {
+	if (!disable_jit_trim && reg->initial_commit < old_pages) {
 		/* Free trim_level % of region, but don't go below initial
 		 * commit size
 		 */
@@ -3456,6 +3498,9 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 
 		if (delta) {
 			kbase_gpu_vm_lock_with_pmode_sync(kctx);
+			kbase_trace_mmu_thrash(kctx, "jit_free_shrink", reg,
+					       (reg->start_pfn + old_pages - delta) << PAGE_SHIFT,
+					       delta);
 			kbase_mem_shrink(kctx, reg, old_pages - delta);
 			kbase_gpu_vm_unlock_with_pmode_sync(kctx);
 		}

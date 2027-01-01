@@ -211,21 +211,53 @@ struct kbase_pm_core_masks kbase_pm_ca_get_core_masks(struct kbase_device *kbdev
 KBASE_EXPORT_TEST_API(kbase_pm_ca_get_core_masks);
 
 #ifndef CONFIG_MALI_DEVFREQ
-/* devfreq is not built on this platform (no DT clock), but MTK's DVFS
- * policy still requests core-mask changes through this symbol. */
+/* devfreq is not built on this platform (no DT clock), but MTK's DVFS/DCS
+ * policy still requests core-mask changes through this symbol. Keep the
+ * GPU2019_3901 mmu_sync_sem guard and downscale wait aligned with the
+ * CONFIG_MALI_DEVFREQ implementation. */
 void kbase_devfreq_set_core_mask(struct kbase_device *kbdev, u64 core_mask)
 {
 	unsigned long flags;
+	bool mmu_sync_needed = false;
+	u64 new_core_mask_alloc_en;
+	u64 old_core_mask_alloc_en;
+	struct kbase_pm_core_masks all_core_masks;
+
+	if (IS_ERR_OR_NULL(kbdev))
+		return;
+
+	if (!IS_ENABLED(CONFIG_MALI_NO_MALI) &&
+	    kbase_hw_has_issue(kbdev, KBASE_HW_ISSUE_GPU2019_3901)) {
+		mmu_sync_needed = true;
+		down_write(&kbdev->csf.mmu_sync_sem);
+	}
 
 	if (core_mask == 0 ||
 	    (core_mask & kbdev->gpu_props.shader_present) != core_mask)
-		return;
+		goto cleanup_mmu;
 
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	all_core_masks = kbase_pm_ca_get_core_masks(kbdev);
+	old_core_mask_alloc_en = all_core_masks.pm_core_mask_alloc_en;
+
 	kbase_pm_ca_set_core_mask(kbdev, PM_CA_COREMASK_TYPE_SYSFS,
 				  core_mask);
 	kbase_pm_update_state(kbdev);
+
+	all_core_masks = kbase_pm_ca_get_core_masks(kbdev);
+	new_core_mask_alloc_en = all_core_masks.pm_core_mask_alloc_en;
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+	if ((new_core_mask_alloc_en & old_core_mask_alloc_en) != old_core_mask_alloc_en) {
+		if (kbase_pm_wait_for_cores_down_scale(kbdev))
+			dev_warn(kbdev->dev,
+				 "Wait for update of core_mask from %llx to %llx failed",
+				 old_core_mask_alloc_en, core_mask);
+	}
+
+cleanup_mmu:
+	if (mmu_sync_needed)
+		up_write(&kbdev->csf.mmu_sync_sem);
 }
 #endif /* !CONFIG_MALI_DEVFREQ */
 

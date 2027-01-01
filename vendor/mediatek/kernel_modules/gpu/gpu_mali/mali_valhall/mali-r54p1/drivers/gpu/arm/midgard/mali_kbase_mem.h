@@ -1929,6 +1929,9 @@ struct kbase_va_region *kbase_jit_allocate(struct kbase_context *kctx,
  */
 void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg);
 
+void kbase_trace_mmu_thrash(struct kbase_context *kctx, const char *tag,
+			    struct kbase_va_region *reg, u64 va, u64 nr_pages);
+
 /**
  * kbase_jit_backing_lost - Inform JIT that an allocation has lost backing
  * @reg: JIT allocation

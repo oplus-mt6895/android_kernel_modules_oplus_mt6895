@@ -838,6 +838,8 @@ static unsigned long kbase_mem_evictable_reclaim_scan_objects(struct shrinker *s
 		}
 #endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
 
+		kbase_trace_mmu_thrash(kctx, "evictable_reclaim", alloc->reg,
+				       alloc->reg->start_pfn << PAGE_SHIFT, alloc->nents);
 		err = kbase_mem_shrink_gpu_mapping(kctx, alloc->reg, 0, alloc->nents);
 
 		/* Failed to remove GPU mapping, proceed to next one. */
@@ -1020,9 +1022,13 @@ bool kbase_mem_evictable_unmake(struct kbase_mem_phy_alloc *gpu_alloc)
 			 * ... and grow the mapping back to its
 			 * pre-eviction size.
 			 */
-			if (!err)
+			if (!err) {
+				kbase_trace_mmu_thrash(kctx, "evictable_unmake", gpu_alloc->reg,
+						       gpu_alloc->reg->start_pfn << PAGE_SHIFT,
+						       gpu_alloc->evicted);
 				err = kbase_mem_grow_gpu_mapping(
 					kctx, gpu_alloc->reg, gpu_alloc->evicted, 0, mmu_sync_info);
+			}
 
 			gpu_alloc->evicted = 0;
 
@@ -2472,6 +2478,8 @@ int kbase_mem_commit(struct kbase_context *kctx, u64 gpu_addr, u64 new_pages)
 		/* No update required for CPU mappings, that's done on fault. */
 
 		/* Update GPU mapping. */
+		kbase_trace_mmu_thrash(kctx, "mem_commit_grow", reg,
+				       (reg->start_pfn + old_pages) << PAGE_SHIFT, delta);
 		res = kbase_mem_grow_gpu_mapping(kctx, reg, new_pages, old_pages, mmu_sync_info);
 
 		/* On error free the new pages */
@@ -2483,6 +2491,9 @@ int kbase_mem_commit(struct kbase_context *kctx, u64 gpu_addr, u64 new_pages)
 			goto out_unlock;
 		}
 	} else {
+		kbase_trace_mmu_thrash(kctx, "mem_commit_shrink", reg,
+				       (reg->start_pfn + new_pages) << PAGE_SHIFT,
+				       old_pages - new_pages);
 		res = kbase_mem_shrink(kctx, reg, new_pages);
 		if (res)
 			res = -ENOMEM;

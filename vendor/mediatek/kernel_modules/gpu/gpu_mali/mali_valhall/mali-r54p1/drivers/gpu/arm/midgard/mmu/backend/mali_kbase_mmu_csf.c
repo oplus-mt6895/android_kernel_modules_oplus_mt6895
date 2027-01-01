@@ -332,11 +332,29 @@ void kbase_gpu_report_bus_fault_and_kill(struct kbase_context *kctx, struct kbas
 }
 
 #if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+static unsigned int mmu_dump_interval_ms = 30000;
+module_param(mmu_dump_interval_ms, uint, 0644);
+MODULE_PARM_DESC(mmu_dump_interval_ms,
+		 "Min interval between [mmu] ring-buffer dumps in ms (0 disables dump).");
+
 static void dump_mmu_teardown_records(struct kbase_device *kbdev, u64 fault_addr, struct kbase_context *kctx) {
+	static unsigned long last_dump_jiffies;
+	static bool dumped_once;
 	size_t idx;
 	size_t tail;
 
+	if (mmu_dump_interval_ms == 0)
+		return;
+
 	mutex_lock(&kbdev->mmu_debug_info_lock);
+
+	if (dumped_once &&
+	    time_before(jiffies, last_dump_jiffies + msecs_to_jiffies(mmu_dump_interval_ms))) {
+		mutex_unlock(&kbdev->mmu_debug_info_lock);
+		return;
+	}
+	dumped_once = true;
+	last_dump_jiffies = jiffies;
 
 	tail = kbdev->mmu_debug_info_head < MMU_DEBUG_INFO_BUFFER_SIZE ? kbdev->mmu_debug_info_head : MMU_DEBUG_INFO_BUFFER_SIZE;
 

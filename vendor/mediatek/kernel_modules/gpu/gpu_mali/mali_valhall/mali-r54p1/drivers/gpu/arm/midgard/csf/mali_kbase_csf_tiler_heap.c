@@ -1107,6 +1107,8 @@ static bool delete_chunk_physical_pages(struct kbase_csf_tiler_heap *heap, u64 c
 		"Reclaim: delete chunk(0x%llx) in heap(0x%llx), header value(0x%llX)\n",
 		chunk_gpu_va, heap->gpu_va, *hdr_val);
 
+	kbase_trace_mmu_thrash(kctx, "tiler_heap_reclaim", chunk->region,
+			       chunk_gpu_va, chunk->region->gpu_alloc->nents);
 	err = kbase_mem_shrink_gpu_mapping(kctx, chunk->region, 0, chunk->region->gpu_alloc->nents);
 	if (unlikely(err)) {
 		dev_warn(
