@@ -7932,7 +7932,7 @@ void wlanInitFeatureOption(IN struct ADAPTER *prAdapter)
 	prWifiVar->ucWowOnMdtim = (uint8_t) wlanCfgGetUint32(
 					prAdapter, "WowOnMdtim", 1);
 	prWifiVar->ucWowOffMdtim = (uint8_t) wlanCfgGetUint32(
-					prAdapter, "WowOffMdtim", 3);
+					prAdapter, "WowOffMdtim", 5);
 
 #if CFG_WOW_SUPPORT
 	prAdapter->rWowCtrl.fgWowEnable = (uint8_t) wlanCfgGetUint32(

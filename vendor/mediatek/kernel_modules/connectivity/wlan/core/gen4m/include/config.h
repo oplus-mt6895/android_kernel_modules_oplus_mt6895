@@ -609,7 +609,7 @@
  * Flags 0: drop multicast packets except white list when device suspend
  *------------------------------------------------------------------------------
  */
-#define CFG_SUPPORT_DROP_ALL_MC_PACKET		0
+#define CFG_SUPPORT_DROP_ALL_MC_PACKET		1
 
 /*------------------------------------------------------------------------------
  * Auto Channel Selection maximun channel number
