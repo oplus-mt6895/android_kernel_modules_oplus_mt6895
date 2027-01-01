@@ -2556,6 +2556,7 @@ static noinline bool oplus_tickpull_runnable_rt(void *data,
 			 * in tick_balance, so you need to actively call preempt_curr
 			 * to send an ipi interrupt to wake it up.
 			 */
+			update_rq_clock(rq);
 			attach_task(rq, rt_task);
 
 			oplus_loadbalance_systrace_print(OPLUS_LB_SYSTRACE_PID,
@@ -2824,6 +2825,7 @@ static noinline bool oplus_tickpull_runnable_ux(void *data, struct rq *rq)
 			 * Ha, ux_task can be migrated to this_cpu to perform enqueue
 			 * and dequeue operations.
 			 */
+			update_rq_clock(iter_rq);
 			deactivate_task(iter_rq, iter_task, 0);
 			set_task_cpu(iter_task, this_cpu);
 
@@ -2833,6 +2835,7 @@ static noinline bool oplus_tickpull_runnable_ux(void *data, struct rq *rq)
 			 * in tick_balance, so you need to actively call preempt_curr
 			 * to send an ipi interrupt to wake it up.
 			 */
+			update_rq_clock(rq);
 			attach_task(rq, iter_task);
 
 			oplus_loadbalance_systrace_print(OPLUS_LB_SYSTRACE_PID,
