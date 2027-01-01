@@ -794,7 +794,7 @@ static int32_t bt_receive_data_cb(uint8_t *buf, uint32_t count)
 {
 	struct btmtk_btif_dev *cif_dev = (struct btmtk_btif_dev *)g_sbdev->cif_dev;
 
-	BTMTK_LIMIT("%s: get Rx", __func__);
+	BTMTK_DBG("%s: get Rx", __func__);
 	if (g_bt_trace_pt)
 		bt_dbg_tp_evt(TP_ACT_RD_CB, 0, count, buf);
 	BTMTK_DBG_RAW(buf, count, "%s: len[%d] RX: ", __func__, count);
