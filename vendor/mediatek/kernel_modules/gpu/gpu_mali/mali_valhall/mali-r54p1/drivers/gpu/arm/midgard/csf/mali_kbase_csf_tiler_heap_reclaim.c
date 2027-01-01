@@ -41,6 +41,11 @@
 #define HEAP_RECLAIM_OFFSLOT_TIMEOUT_MS (30000)
 #define HEAP_RECLAIM_OFFSLOT_PAGES (2048)
 
+static bool tiler_heap_reclaim_enabled = true;
+module_param(tiler_heap_reclaim_enabled, bool, 0644);
+MODULE_PARM_DESC(tiler_heap_reclaim_enabled,
+		 "Enable CSF tiler heap unused-page reclaim");
+
 static u8 get_kctx_highest_csg_priority(struct kbase_context *kctx)
 {
 	u8 prio;
@@ -209,6 +214,9 @@ unsigned long kbase_csf_tiler_heap_reclaim_unused_pages(struct kbase_device *kbd
 
 	lockdep_assert_held(&scheduler->lock);
 
+	if (!tiler_heap_reclaim_enabled)
+		return 0;
+
 	if (scenario == HEAP_RECLAIM_SCENARIO_SHRINKER) {
 		/* triggered by shrinker */
 		max_pages = HEAP_RECLAIM_SCAN_BATCH_SIZE;
@@ -241,20 +249,24 @@ unsigned long kbase_csf_tiler_heap_reclaim_unused_pages(struct kbase_device *kbd
 		 */
 		kbase_gpu_start_cache_clean(kbdev, GPU_COMMAND_CACHE_CLN_INV_L2);
 		if (kbase_gpu_wait_cache_clean_timeout(
-			    kbdev, kbase_get_timeout_ms(kbdev, MMU_AS_INACTIVE_WAIT_TIMEOUT)))
+			    kbdev, kbase_get_timeout_ms(kbdev, MMU_AS_INACTIVE_WAIT_TIMEOUT))) {
 			dev_warn(
 				kbdev->dev,
-				"[%llu] Timeout waiting for CACHE_CLN_INV_L2 to complete before Tiler heap reclaim",
+				"[%llu] Timeout waiting for CACHE_CLN_INV_L2 to complete before Tiler heap reclaim, aborting",
 				kbase_backend_get_cycle_cnt(kbdev));
+			return 0;
+		}
 
 	} else {
 		/* Make sure power down transitions have completed, i.e. L2 has been
 		 * powered off as that would ensure its contents are flushed to memory.
 		 * This is needed as Scheduler doesn't wait for the power down to finish.
 		 */
-		if (kbase_pm_wait_for_desired_state(kbdev))
+		if (kbase_pm_wait_for_desired_state(kbdev)) {
 			dev_warn(kbdev->dev,
-				 "Wait for power down transition failed before Tiler heap reclaim");
+				 "Wait for power down transition failed before Tiler heap reclaim, aborting");
+			return 0;
+		}
 	}
 
 	for (prio = KBASE_QUEUE_GROUP_PRIORITY_LOW;

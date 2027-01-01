@@ -145,6 +145,8 @@ static int link_chunk(struct kbase_csf_tiler_heap *const heap,
 		     "Cannot support CPU cached chunks without sync operations");
 
 		*prev_hdr = encode_chunk_ptr(heap->chunk_size, chunk->gpu_va);
+		/* Ensure the WC store reaches DRAM before the GPU reads prev_hdr. */
+		dma_wmb();
 
 		dev_dbg(kctx->kbdev->dev, "Linked tiler heap chunks, 0x%llX -> 0x%llX\n",
 			prev->gpu_va, chunk->gpu_va);
@@ -190,6 +192,7 @@ static int init_chunk(struct kbase_csf_tiler_heap *const heap,
 	}
 
 	memset(chunk_hdr, 0, CHUNK_HDR_SIZE);
+	dma_wmb();
 	INIT_LIST_HEAD(&chunk->link);
 
 	if (link_with_prev)
@@ -1257,8 +1260,11 @@ static u32 delete_hoarded_chunks(struct kbase_csf_tiler_heap *heap)
 			chunk_gpu_va = chunk_hdr_val & CHUNK_ADDR_MASK;
 		}
 
-		/* Update the existing hardware chunk header, after reclaim deletion of chunks */
-		*hw_hdr = chunk_hdr_val;
+		/* Update the existing hardware chunk header only if chunks were removed. */
+		if (freed) {
+			*hw_hdr = chunk_hdr_val;
+			dma_wmb();
+		}
 
 		dev_dbg(heap->kctx->kbdev->dev,
 			"HW reclaim scan freed chunks: %u, set hw_hdr[0]: 0x%llX\n", freed,
@@ -1305,8 +1311,11 @@ static u64 delete_unused_chunk_pages(struct kbase_csf_tiler_heap *heap)
 		chunk_gpu_va = chunk_hdr_val & CHUNK_ADDR_MASK;
 	}
 
-	/* Update the post-scan deletion to context header */
-	*ctx_ptr = chunk_hdr_val;
+	/* Update the post-scan deletion to context header only if chunks were removed. */
+	if (freed_chunks) {
+		*ctx_ptr = chunk_hdr_val;
+		dma_wmb();
+	}
 
 	/* Try to scan the HW hoarded list of unused chunks */
 	freed_chunks += delete_hoarded_chunks(heap);

@@ -222,6 +222,14 @@ void mtk_common_upf_counter_add(void)
 {
 	return mtk_upf_counter_add();
 }
+unsigned long long mtk_common_upf_counter_get(void)
+{
+	return mtk_upf_counter_get();
+}
+void mtk_common_upf_counter_reset(void)
+{
+	mtk_upf_counter_reset();
+}
 #endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 
 void mtk_common_debug(enum mtk_common_debug_types type, struct kbase_context *kctx, u64 hook_point)
@@ -734,17 +742,6 @@ int mtk_debug_sleep_mode_debugfs_init(struct kbase_device *kbdev)
 
 	return 0;
 }
-
-#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
-unsigned long long mtk_common_upf_counter_get(void)
-{
-	return mtk_upf_counter_get();
-}
-void mtk_common_upf_counter_reset(void)
-{
-	mtk_upf_counter_reset();
-}
-#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 
 void mtk_common_debugfs_init(struct kbase_device *kbdev)
 {

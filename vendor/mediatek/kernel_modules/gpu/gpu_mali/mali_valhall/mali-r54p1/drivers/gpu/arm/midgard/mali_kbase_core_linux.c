@@ -114,9 +114,10 @@
 
 #include <mali_kbase_caps.h>
 
-#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_FS) || IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_FS) || IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP) || \
+	IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
 #include <platform/mtk_platform_common.h>
-#endif /* CONFIG_MALI_MTK_DEBUG_FS || CONFIG_MALI_MTK_DEBUG_DUMP */
+#endif /* CONFIG_MALI_MTK_DEBUG_FS || CONFIG_MALI_MTK_DEBUG_DUMP || CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 
 #if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
 #include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
@@ -1777,7 +1778,11 @@ static int kbasep_ioctl_internal_fence_wait(struct kbase_context *kctx,
 			if (task && task->group_leader && task->signal) {
 				mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_DEFERRED | MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
 					"ctx:%d_%d, process_name:%s, state:0x%llx, exit_state:0x%llx, signal->flags:%lld\n",
+#if (KERNEL_VERSION(5, 14, 0) <= LINUX_VERSION_CODE)
 					kctx->tgid, kctx->id, task->group_leader->comm, (unsigned long long) task->__state,
+#else
+					kctx->tgid, kctx->id, task->group_leader->comm, (unsigned long long) task->state,
+#endif
 					(unsigned long long) task->exit_state, (unsigned long long) task->signal->flags);
 			}
 			rcu_read_unlock();
@@ -1795,7 +1800,11 @@ static int kbasep_ioctl_internal_fence_wait(struct kbase_context *kctx,
 			if (blocked_time > 100) {
 				struct kbase_csf_scheduler *scheduler = &(kctx->kbdev)->csf.scheduler;
 				if (scheduler->gpuq_kthread) {
+#if (KERNEL_VERSION(5, 14, 0) <= LINUX_VERSION_CODE)
 					unsigned int state = scheduler->gpuq_kthread->__state;
+#else
+					unsigned int state = scheduler->gpuq_kthread->state;
+#endif
 					dev_info(kctx->kbdev->dev,
 						"ctx_%d_%d scheduler kthread was blocked (%llu ms), state=0x%x", kctx->tgid, kctx->id, blocked_time, state);
 #if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)

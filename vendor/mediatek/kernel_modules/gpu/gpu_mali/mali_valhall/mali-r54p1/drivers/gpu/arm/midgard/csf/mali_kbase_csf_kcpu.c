@@ -2309,7 +2309,11 @@ static void kcpu_fence_timeout_dump(struct kbase_kcpu_command_queue *queue,
 				if (task && task->group_leader && task->signal) {
 					mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_DEFERRED | MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
 						"ctx:%d_%d, process_name:%s, state:0x%llx, exit_state:0x%llx, signal->flags:%lld, freezing:%d\n",
+#if (KERNEL_VERSION(5, 14, 0) <= LINUX_VERSION_CODE)
 						kctx->tgid, kctx->id, task->group_leader->comm, (unsigned long long) task->__state,
+#else
+						kctx->tgid, kctx->id, task->group_leader->comm, (unsigned long long) task->state,
+#endif
 						(unsigned long long) task->exit_state, (unsigned long long) task->signal->flags, freezing(task));
 				}
 				rcu_read_unlock();
@@ -2346,7 +2350,11 @@ static void kcpu_fence_timeout_dump(struct kbase_kcpu_command_queue *queue,
 			if (blocked_time > 100) {
 				struct kbase_csf_scheduler *scheduler = &(kctx->kbdev)->csf.scheduler;
 				if (scheduler->gpuq_kthread) {
+#if (KERNEL_VERSION(5, 14, 0) <= LINUX_VERSION_CODE)
 					unsigned int state = scheduler->gpuq_kthread->__state;
+#else
+					unsigned int state = scheduler->gpuq_kthread->state;
+#endif
 					dev_info(kctx->kbdev->dev,
 						"ctx_%d_%d scheduler kthread was blocked (%llu ms), state=0x%x", kctx->tgid, kctx->id, blocked_time, state);
 #if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
@@ -2502,15 +2510,24 @@ static void kcpu_queue_timeout_worker(struct work_struct *data)
 		if (task) {
 			if_pending_freezing = freezing(task);
 			if ((task->exit_state == EXIT_ZOMBIE) || (task->exit_state == EXIT_DEAD) ||
+#if (KERNEL_VERSION(6, 2, 0) <= LINUX_VERSION_CODE)
 				(task->__state & TASK_FROZEN) || if_pending_freezing) {
+#else
+				frozen(task) || if_pending_freezing) {
+#endif
+#if (KERNEL_VERSION(5, 14, 0) <= LINUX_VERSION_CODE)
+				unsigned long long task_state = task->__state;
+#else
+				unsigned long long task_state = task->state;
+#endif
 				dev_info(queue->kctx->kbdev->dev,
 					"[%d_%d] Bypass fence monitor, process is in unexpected state:0x%llx, exit_state:0x%llx, freezing:%d",
-					queue->kctx->tgid, queue->kctx->id, (unsigned long long) task->__state,
+					queue->kctx->tgid, queue->kctx->id, task_state,
 					(unsigned long long) task->exit_state, if_pending_freezing);
 #if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
 				mtk_logbuffer_type_print(queue->kctx->kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
 					"[%d_%d] Bypass fence monitor, process is in unexpected state:0x%llx, exit_state:0x%llx, freezing:%d\n",
-					queue->kctx->tgid, queue->kctx->id, (unsigned long long) task->__state,
+					queue->kctx->tgid, queue->kctx->id, task_state,
 					(unsigned long long) task->exit_state, if_pending_freezing);
 #endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 				rcu_read_unlock();
