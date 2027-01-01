@@ -6729,17 +6729,18 @@ kalGetIPv4Address(IN struct net_device *prDev,
 
 	/* 4 <2> copy the IPv4 address */
 	while ((u4NumIPv4 < u4MaxNumOfAddr) && prIfa) {
-		kalMemCopy(&pucIpv4Addrs[u4NumIPv4 * u4AddrLen],
+		kalMemCopy(&pucIpv4Addrs[u4NumIPv4 * u4AddrLen * 2],
 			&prIfa->ifa_local, u4AddrLen);
-		kalMemCopy(&pucIpv4Addrs[(u4NumIPv4+1) * u4AddrLen],
+		kalMemCopy(&pucIpv4Addrs[(u4NumIPv4 * 2 + 1) * u4AddrLen],
 			&prIfa->ifa_mask, u4AddrLen);
 		prIfa = prIfa->ifa_next;
 
 		DBGLOG(INIT, TRACE,
 			"IPv4 addr [%u][" IPV4STR "] mask [" IPV4STR "]\n",
 			u4NumIPv4,
-			IPV4TOSTR(&pucIpv4Addrs[u4NumIPv4*u4AddrLen]),
-			IPV4TOSTR(&pucIpv4Addrs[(u4NumIPv4+1)*u4AddrLen]));
+			IPV4TOSTR(&pucIpv4Addrs[u4NumIPv4 * u4AddrLen * 2]),
+			IPV4TOSTR(&pucIpv4Addrs[(u4NumIPv4 * 2 + 1) *
+						u4AddrLen]));
 
 		u4NumIPv4++;
 	}

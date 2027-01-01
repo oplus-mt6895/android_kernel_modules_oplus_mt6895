@@ -3117,7 +3117,7 @@ int mtk_cfg80211_vendor_set_packet_filter(struct wiphy *wiphy,
 
 	u4ProgLen = nla_len(attr);
 	ucFragNum = u4ProgLen / PKT_OFLD_BUF_SIZE;
-	if (u4ProgLen > PKT_OFLD_BUF_SIZE && u4ProgLen % PKT_OFLD_BUF_SIZE > 0)
+	if (u4ProgLen % PKT_OFLD_BUF_SIZE > 0)
 		ucFragNum++;
 
 	prProg = (uint8_t *) nla_data(attr);
@@ -3157,7 +3157,7 @@ int mtk_cfg80211_vendor_set_packet_filter(struct wiphy *wiphy,
 			return -EFAULT;
 		}
 		ucFragSeq++;
-		u4RemainLen -= u4SentLen;
+		u4RemainLen -= rInfo.u4BufLen;
 	} while (ucFragSeq < ucFragNum);
 
 	return 0;
@@ -3214,7 +3214,7 @@ int mtk_cfg80211_vendor_read_packet_filter(struct wiphy *wiphy,
 		if (ucCurrSeq == 0) {
 			ucFragNum = rInfo.ucFragNum;
 			u4ProgLen = rInfo.u4TotalLen;
-			if (u4ProgLen == 0) {
+			if (u4ProgLen == 0 || u4ProgLen > APF_MAX_PROGRAM_LEN) {
 				DBGLOG(REQ, ERROR,
 					"Failed to query APF from firmware.\n");
 				return -EFAULT;
@@ -3240,7 +3240,7 @@ int mtk_cfg80211_vendor_read_packet_filter(struct wiphy *wiphy,
 		kalMemCopy((prProg + u4RecvLen), &rInfo.aucBuf[0],
 					rInfo.u4BufLen);
 
-		u4RecvLen = u4BufLen;
+		u4RecvLen += u4BufLen;
 		DBGLOG(REQ, TRACE, "Get APF size(%d, %d) frag(%d, %d).\n",
 					u4ProgLen, u4RecvLen,
 					ucFragNum, ucCurrSeq);
